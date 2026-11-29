@@ -1,0 +1,50 @@
+{
+  "name": "@aron98/opencode-goal",
+  "version": "0.1.0",
+  "description": "Claude Code style /goal for OpenCode 1.x and 2.x: keep the agent working until a condition holds, with a live timer",
+  "type": "module",
+  "license": "MIT",
+  "author": "Áron Erdélyi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aron98/opencode-goal.git"
+  },
+  "bugs": {
+    "url": "https://github.com/aron98/opencode-goal/issues"
+  },
+  "homepage": "https://github.com/aron98/opencode-goal#readme",
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "goal",
+    "claude-code",
+    "agent",
+    "autonomous"
+  ],
+  "exports": {
+    ".": "./src/server.ts",
+    "./server": "./src/server.ts",
+    "./tui": "./src/tui.ts"
+  },
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "devDependencies": {
+    "@opencode-ai/plugin": "1.19.6",
+    "@opencode/plugin": "2.3.2",
+    "@opentui/core": "0.9.0",
+    "@opentui/solid": "0.9.0",
+    "@types/node": "^24.0.0",
+    "solid-js": "1.9.12",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,42 @@
+name: Publish to npm
+
+# Publishes to npm when a GitHub Release is published, using npm Trusted Publishing (OIDC; no tokens in
+# secrets). Provenance is signed and attached automatically.
+#
+# Bootstrap:
+#   1. Publish v0.1.0 manually (npm has no pending-publisher flow for new packages, npm/documentation#1926):
+#        npm login && npm publish --access public
+#   2. On npmjs.com → @aron98/opencode-goal → Settings → Trusted publishing: GitHub Actions,
+#      repository aron98/opencode-goal, workflow publish.yml, environment "npm".
+#   3. Release later versions by bumping package.json and publishing a GitHub Release tagged v<version>.
+#   4. Then: Settings → Publishing access → "Require two-factor authentication and disallow tokens".
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # required for OIDC
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: npm # must match the npm Trusted Publisher environment field
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24 # OIDC needs npm >= 11.5.1 (bundled with Node 24)
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false # never use caching in release builds
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Tag matches package.json version
+        run: test "v$(node -p 'require("./package.json").version')" = "${GITHUB_REF_NAME}"
+      # NODE_AUTH_TOKEN must be cleared: setup-node otherwise writes a default token into .npmrc that breaks
+      # OIDC auth (actions/setup-node#1440).
+      - run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ""

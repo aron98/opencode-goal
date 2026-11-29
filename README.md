@@ -100,8 +100,8 @@ session's own model is used instead.
 
 ## Install
 
-The package has no build step and no runtime dependencies. The quickest way is the installer, which edits your
-OpenCode config for both lines:
+The package has no build step and no runtime dependencies. Install it with its installer, which edits your OpenCode
+config for both lines:
 
 ```sh
 npx @aron98/opencode-goal install                    # user scope: ~/.config/opencode
@@ -110,34 +110,40 @@ npx @aron98/opencode-goal status
 npx @aron98/opencode-goal uninstall
 ```
 
-It adds, in `opencode.json` and `tui.json` of the scope:
+`install` copies the package to `~/.local/share/opencode-goal/pkg` (`$XDG_DATA_HOME`) and adds, in `opencode.json` and
+`tui.json` of the scope:
 
 | File | Entry | For |
 |---|---|---|
-| `opencode.json` | `"plugin"`: `"@aron98/opencode-goal"` | the loop and `/goal` (1.x), plus the timer (2.x) |
+| `opencode.json` | `"plugin"`: that folder | the loop and `/goal` (1.x), plus the timer (2.x) |
 | `opencode.json` | `"plugins"`: `"-opencode.goal"` | 2.2+: turns off the built-in `/goal` (1.x ignores the key) |
-| `tui.json` | `"plugin"`: `"@aron98/opencode-goal"` | the timer (1.x) |
+| `tui.json` | `"plugin"`: that folder | the timer (1.x) |
 
-OpenCode then installs the package from npm itself. The installer only adds entries (an existing entry of this plugin
-is updated in place), writes a timestamped `<file>.bak.<time>` before changing a file, and refuses files with comments
-untouched. `uninstall` removes `"-opencode.goal"` only where `install` added it. `--plugin <folder>` registers a local
-folder (a checkout, or an unpacked release) instead of the npm package.
+To update, run `npx @aron98/opencode-goal@latest install` again. The installer only adds entries (an existing entry
+of this plugin, including an npm-name entry from an earlier version, is replaced in place), writes a timestamped
+`<file>.bak.<time>` before changing a file, and refuses files with comments untouched. `uninstall` removes
+`"-opencode.goal"` only where `install` added it, and the copy once no scope uses it.
+
+Run `npx` outside a checkout of this repository: inside it, npx runs the checkout instead of the published package
+(or use `npx @aron98/opencode-goal@latest …`).
+
+**Why a copy, not the npm name?** OpenCode installs an npm plugin entry into its cache under `node_modules`, and
+OpenCode 2.3 (and older) compiles a TUI plugin's TSX only outside `node_modules`. With
+`"plugin": ["@aron98/opencode-goal"]` the loop works but the timer fails to load ("Cannot find package
+'@opentui/solid'"). A folder outside `node_modules` works on every version, without bundling a second copy of Solid.
 
 ### By hand
 
-OpenCode 2.x, `opencode.json`:
+Put the package in a folder outside any `node_modules` (a checkout, or an unpacked `npm pack @aron98/opencode-goal`)
+and register that folder:
 
-```jsonc
-{
-  "plugin": ["@aron98/opencode-goal"],
-  // OpenCode 2.2+ ships its own /goal (with a 50-round limit and no timer). Turn it off so only one runs.
-  "plugins": ["-opencode.goal"]
-}
-```
+- OpenCode 2.x, `opencode.json`: `{ "plugin": ["/path/to/opencode-goal"], "plugins": ["-opencode.goal"] }`. The
+  `plugins` entry turns off the built-in `/goal` (2.2+ ships one with a 50-round limit and no timer).
+- OpenCode 1.x: `{ "plugin": ["/path/to/opencode-goal"] }` in both `opencode.json` (the loop and `/goal`) and
+  `tui.json` (the timer).
 
-OpenCode 1.x: `{ "plugin": ["@aron98/opencode-goal"] }` in both `opencode.json` (the loop and `/goal`) and `tui.json`
-(the timer). Both versions can share one `opencode.json`: 1.x ignores the `plugins` key (it logs a compatibility
-warning). If the built-in is still active, the 2.x TUI shows a warning.
+Both versions can share one `opencode.json`: 1.x ignores the `plugins` key (it logs a compatibility warning). If the
+built-in is still active, the 2.x TUI shows a warning.
 
 ## Notes
 

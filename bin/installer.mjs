@@ -6,7 +6,10 @@
 //   opencode.json  "plugin":  the plugin entry      OpenCode 1 loads the server half; OpenCode 2 loads server and TUI
 //   opencode.json  "plugins": "-opencode.goal"      OpenCode 2.2+: turns off the built-in /goal (1.x ignores the key)
 //   tui.json       "plugin":  the plugin entry      OpenCode 1 loads the timer
-// The plugin entry is the npm package name by default (OpenCode installs it), or an absolute folder (--plugin).
+// The plugin entry is a folder. By default install copies this package to <data>/opencode-goal/pkg ($XDG_DATA_HOME, else
+// ~/.local/share) and registers that folder: OpenCode compiles a TUI plugin's TSX only outside node_modules (OpenCode
+// 2.3 and older), so the copy OpenCode would install from npm into its cache could not show the timer. --plugin
+// registers another folder (the ACE loader) or, explicitly, an npm spec.
 //
 // Merge-only: other entries stay; an entry of this plugin is replaced in place (options kept), never duplicated.
 // Every changed file gets a timestamped <file>.bak.<time> first and is replaced atomically. A file that is not plain
@@ -16,6 +19,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 
 export const PACKAGE = "@aron98/opencode-goal"
 export const DISABLE_BUILTIN = "-opencode.goal"
@@ -34,6 +38,36 @@ export function userConfigDir(env = process.env) {
 export function recordFile(env = process.env) {
   const base = env.XDG_STATE_HOME || path.join(env.HOME || os.homedir(), ".local", "state")
   return path.join(base, "opencode-goal", "installer-disabled-builtin.txt")
+}
+
+/** Where `install` copies the package (shared with the ACE installer, which downloads it there). */
+export function packageCopyDir(env = process.env) {
+  const base = env.XDG_DATA_HOME || path.join(env.HOME || os.homedir(), ".local", "share")
+  return path.join(base, "opencode-goal", "pkg")
+}
+
+/** This package's root (bin/..). */
+export const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
+
+/**
+ * Copies this package (its published files) to `dest`, replacing an older copy only once the new one is complete.
+ * Nothing to do when this package already runs from `dest`.
+ */
+export function copyPackage(/** @type {string} */ dest, /** @type {string} */ from = PACKAGE_ROOT) {
+  const real = (/** @type {string} */ p) => (fs.existsSync(p) ? fs.realpathSync(p) : path.resolve(p))
+  if (real(from) === real(dest)) return false
+  const pkg = JSON.parse(fs.readFileSync(path.join(from, "package.json"), "utf8"))
+  const entries = ["package.json", ...(pkg.files ?? [])].filter((e) => fs.existsSync(path.join(from, e)))
+  if (sameFiles(from, dest, entries)) return false
+  const stage = `${dest}.new.${process.pid}`
+  const old = `${dest}.old.${process.pid}`
+  fs.rmSync(stage, { recursive: true, force: true })
+  fs.mkdirSync(stage, { recursive: true })
+  for (const entry of entries) fs.cpSync(path.join(from, entry), path.join(stage, entry), { recursive: true })
+  if (fs.existsSync(dest)) fs.renameSync(dest, old)
+  fs.renameSync(stage, dest)
+  fs.rmSync(old, { recursive: true, force: true })
+  return true
 }
 
 /** @param {"user"|"project"} scope @param {string} project @param {NodeJS.ProcessEnv} env */
@@ -188,9 +222,27 @@ export function removePlugin(/** @type {ConfigFile} */ config, /** @type {string
  *   log?: (line: string) => void }} Options
  */
 
-/** Resolves the plugin entry: the npm package by default, an absolute folder for a path. */
-export function pluginEntry(/** @type {string|undefined} */ plugin) {
-  if (!plugin) return PACKAGE
+/** Whether `dest` holds exactly the files of `entries` under `from` (byte for byte, nothing extra). */
+function sameFiles(/** @type {string} */ from, /** @type {string} */ dest, /** @type {string[]} */ entries) {
+  const list = (/** @type {string} */ root) =>
+    entries
+      .flatMap((e) => {
+        const p = path.join(root, e)
+        if (!fs.existsSync(p)) return []
+        if (!fs.statSync(p).isDirectory()) return [e]
+        return fs.readdirSync(p, { recursive: true, withFileTypes: true })
+          .filter((d) => d.isFile())
+          .map((d) => path.relative(root, path.join(d.parentPath ?? d.path, d.name)))
+      })
+      .sort()
+  if (!fs.existsSync(dest)) return false
+  const a = list(from)
+  const b = list(dest)
+  return a.length === b.length && a.every((f, i) => f === b[i] && fs.readFileSync(path.join(from, f)).equals(fs.readFileSync(path.join(dest, f))))
+}
+
+/** Resolves the plugin entry: an absolute folder for a path, the string itself for an npm spec. */
+export function pluginEntry(/** @type {string} */ plugin) {
   if (!isPath(plugin)) return plugin
   const abs = path.resolve(plugin.startsWith("~") ? path.join(os.homedir(), plugin.slice(1)) : plugin)
   for (const entry of ["server.ts", "tui.ts"]) {
@@ -206,13 +258,20 @@ export function install(options = {}) {
   const log = options.log ?? console.log
   const scope = options.scope ?? "user"
   const dir = configDir(scope, options.project, env)
-  const entry = pluginEntry(options.plugin)
-  // Load (and so validate) every file before writing any.
+  // Load (and so validate) every file before writing anything, the package copy included.
   const opencode = new ConfigFile(path.join(dir, "opencode.json"))
   const tui = new ConfigFile(path.join(dir, "tui.json"))
   opencode.list("plugin"), opencode.list("plugins"), tui.list("plugin")
 
   const changes = []
+  let entry
+  if (options.plugin) entry = pluginEntry(options.plugin)
+  else {
+    entry = packageCopyDir(env)
+    if (copyPackage(entry)) changes.push(`copied ${PACKAGE}@${packageVersion()} to ${entry}`)
+  }
+  if (!isPath(entry))
+    log(`note: OpenCode installs ${entry} into its npm cache, where OpenCode 2.3 and older cannot load the TUI half (the timer); install without --plugin to avoid that`)
   const a = addPlugin(opencode, "plugin", entry)
   if (a) changes.push(`${a} the plugin in ${opencode.file} ("plugin")`)
   const disables = opencode.list("plugins")
@@ -233,6 +292,14 @@ export function install(options = {}) {
   for (const line of changes) log(line)
   if (!changes.length) log(`already installed (${scope} scope, ${dir})`)
   return { scope, dir, entry, changed: changes.length > 0 }
+}
+
+function packageVersion() {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, "package.json"), "utf8")).version
+  } catch {
+    return "?"
+  }
 }
 
 /** @param {Options & { scope?: "user"|"project"|"all", also?: string[] }} options */
@@ -265,6 +332,14 @@ export function uninstall(options = {}) {
     if (backup) log(`backup ${backup}`)
   }
   writeRecord(env, recorded.filter((f) => !configs.some((c) => realOrSelf(c.file) === f)))
+  // The package copy goes once no scope registers this plugin any more (the ACE loader also loads it from there).
+  const copy = packageCopyDir(env)
+  const stillUsed = [configDir("user", options.project, env), configDir("project", options.project, env)].some((d) => registered(d).length > 0)
+  if (!stillUsed && fs.existsSync(path.join(copy, "package.json")) && realOrSelf(PACKAGE_ROOT) !== realOrSelf(copy)) {
+    fs.rmSync(copy, { recursive: true, force: true })
+    log(`removed ${copy}`)
+    changed = true
+  }
   if (!changed) log("nothing to uninstall")
   return { changed }
 }

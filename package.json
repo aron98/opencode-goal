@@ -1,6 +1,6 @@
 {
   "name": "@aron98/opencode-goal",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Claude Code style /goal for OpenCode 1.x and 2.x: keep the agent working until a condition holds, with a live timer",
   "type": "module",
   "license": "MIT",

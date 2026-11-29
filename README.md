@@ -31,8 +31,6 @@ running.
   </picture>
 </p>
 
-*(animated demo, [higher-quality MP4](assets/demo.mp4) for X/LinkedIn)*
-
 ## Why this exists
 
 Claude Code's `/goal` changed how long tasks get done: instead of babysitting an agent that stops every few turns to

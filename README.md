@@ -1,5 +1,12 @@
 # opencode-goal
 
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/banner.png">
+    <img src="assets/banner.png" width="880" alt="opencode-goal: set a condition, and the agent keeps working until an independent evaluator says it holds — with a live timer in the TUI">
+  </picture>
+</p>
+
 [![CI](https://github.com/aron98/opencode-goal/actions/workflows/ci.yml/badge.svg)](https://github.com/aron98/opencode-goal/actions/workflows/ci.yml)
 [![npm](https://img.shields.io/npm/v/@aron98/opencode-goal)](https://www.npmjs.com/package/@aron98/opencode-goal)
 
@@ -16,6 +23,15 @@ running.
 ◎ /goal halted · 14m 40s   loop stopped, goal still set (send any message to resume)
 ◎ /goal met · 21m 13s      condition holds; the timer stops
 ```
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="assets/banner.png">
+    <img src="assets/demo.gif" width="720" alt="Demo: setting a goal with /goal, the agent working through turns, the timer running, and the goal met">
+  </picture>
+</p>
+
+*(animated demo, [higher-quality MP4](assets/demo.mp4) for X/LinkedIn)*
 
 ## Why this exists
 

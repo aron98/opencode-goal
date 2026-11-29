@@ -100,12 +100,32 @@ session's own model is used instead.
 
 ## Install
 
-The package has no build step and no runtime dependencies. OpenCode installs it from npm by name (or use an absolute
-path to a checkout).
+The package has no build step and no runtime dependencies. The quickest way is the installer, which edits your
+OpenCode config for both lines:
 
-### OpenCode 2.x
+```sh
+npx @aron98/opencode-goal install                    # user scope: ~/.config/opencode
+npx @aron98/opencode-goal install --scope project    # this project: ./.opencode
+npx @aron98/opencode-goal status
+npx @aron98/opencode-goal uninstall
+```
 
-`~/.config/opencode/opencode.json` (or a project's `opencode.json`):
+It adds, in `opencode.json` and `tui.json` of the scope:
+
+| File | Entry | For |
+|---|---|---|
+| `opencode.json` | `"plugin"`: `"@aron98/opencode-goal"` | the loop and `/goal` (1.x), plus the timer (2.x) |
+| `opencode.json` | `"plugins"`: `"-opencode.goal"` | 2.2+: turns off the built-in `/goal` (1.x ignores the key) |
+| `tui.json` | `"plugin"`: `"@aron98/opencode-goal"` | the timer (1.x) |
+
+OpenCode then installs the package from npm itself. The installer only adds entries (an existing entry of this plugin
+is updated in place), writes a timestamped `<file>.bak.<time>` before changing a file, and refuses files with comments
+untouched. `uninstall` removes `"-opencode.goal"` only where `install` added it. `--plugin <folder>` registers a local
+folder (a checkout, or an unpacked release) instead of the npm package.
+
+### By hand
+
+OpenCode 2.x, `opencode.json`:
 
 ```jsonc
 {
@@ -115,18 +135,9 @@ path to a checkout).
 }
 ```
 
-The same entry loads the timer in the TUI (the package's `./tui` export). If the built-in is still active, the TUI
-shows a warning.
-
-### OpenCode 1.x
-
-`opencode.json` for the loop and the `/goal` command, `tui.json` for the timer:
-
-```json
-{ "plugin": ["@aron98/opencode-goal"] }
-```
-
-Both versions can share one `opencode.json`: 1.x ignores the `plugins` key (it logs a compatibility warning).
+OpenCode 1.x: `{ "plugin": ["@aron98/opencode-goal"] }` in both `opencode.json` (the loop and `/goal`) and `tui.json`
+(the timer). Both versions can share one `opencode.json`: 1.x ignores the `plugins` key (it logs a compatibility
+warning). If the built-in is still active, the 2.x TUI shows a warning.
 
 ## Notes
 
@@ -145,7 +156,7 @@ npm test          # unit tests of the core and the entry shapes (node --test, No
 npm run typecheck # against @opencode-ai/plugin 1.19 and @opencode/plugin 2.3
 ```
 
-Layout: `src/core/` holds everything version-independent (state, command grammar, prompts, the after-turn decision,
+Layout: `bin/` is the installer (plain Node, no dependencies). `src/core/` holds everything version-independent (state, command grammar, prompts, the after-turn decision,
 1.x transcript helpers). `src/server-v1.ts` / `src/server-v2.ts` and `src/tui-v1.tsx` / `src/tui-v2.tsx` are thin
 adapters; `src/server.ts` and `src/tui.ts` export both entry points from one module (1.x calls `server`/`tui`, 2.x
 calls `setup`).

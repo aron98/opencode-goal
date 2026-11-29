@@ -24,8 +24,16 @@ jobs:
           npm pack --dry-run --json > pack.json
           node -e '
             const files = require("./pack.json")[0].files.map((f) => f.path)
-            for (const need of ["src/server.ts", "src/tui.ts", "src/core/loop.ts", "README.md", "LICENSE"])
+            for (const need of ["src/server.ts", "src/tui.ts", "src/core/loop.ts", "bin/opencode-goal.mjs", "bin/installer.mjs", "README.md", "LICENSE"])
               if (!files.includes(need)) { console.error("missing from package:", need); process.exit(1) }
             const extra = files.filter((f) => f.startsWith("test/") || f.startsWith(".github/"))
             if (extra.length) { console.error("unexpected in package:", extra); process.exit(1) }
             console.log(files.length + " files ok")'
+      - name: Installer runs from the packed tarball
+        run: |
+          npm pack --silent
+          mkdir -p "$RUNNER_TEMP/pkg" && tar -xzf ./*.tgz -C "$RUNNER_TEMP/pkg" --strip-components 1
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/xdg" XDG_STATE_HOME="$RUNNER_TEMP/state"
+          node "$RUNNER_TEMP/pkg/bin/opencode-goal.mjs" install --plugin "$RUNNER_TEMP/pkg"
+          node "$RUNNER_TEMP/pkg/bin/opencode-goal.mjs" status
+          node "$RUNNER_TEMP/pkg/bin/opencode-goal.mjs" uninstall

@@ -11,8 +11,9 @@ const USAGE = `Usage:
 
 install registers the plugin in opencode.json ("plugin", plus "-opencode.goal" in "plugins" to turn off OpenCode 2's
 built-in /goal) and tui.json ("plugin", the OpenCode 1 timer). The default scope is user (~/.config/opencode); project
-means <project>/.opencode. Without --plugin the npm package @aron98/opencode-goal is registered and OpenCode installs
-it. Changed files get a timestamped .bak; files with comments are refused untouched. Restart OpenCode afterwards.`
+means <project>/.opencode. Without --plugin the package is copied to ~/.local/share/opencode-goal/pkg and that folder is
+registered (run it again with @latest to update). Changed files get a timestamped .bak; files with comments are refused
+untouched. Restart OpenCode afterwards.`
 
 function parse(argv) {
   const [command, ...rest] = argv
